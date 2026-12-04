@@ -15,14 +15,14 @@ Question directrice : quelle est la place d'Isis dans la littérature chrétienn
 | Dépôt | Contenu |
 |---|---|
 | **DATA** (ici) | textes XML, CSV corrigés, conventions d'annotation |
-| [workflow](https://github.com/[utilisateur]/workflow) | scripts XSLT et préparation du XML |
-| [latincy](https://github.com/[utilisateur]/latincy) | reconnaissance d'entités nommées avec LatinCy |
+| [workflow](https://github.com/[utilisateur]/workflow) | feuille XSLT qui ajoute un identifiant à chaque mot du XML |
+| [latincy](https://github.com/[utilisateur]/latincy) | reconnaissance d'entités nommées avec LatinCy, lu directement dans le XML ; sorties CSV et HTML |
 | [distant-reading](https://github.com/[utilisateur]/distant-reading) | analyses en R : réseaux, co-occurrences, visualisations |
 
 ## Pipeline
 
-1. **XML vers texte brut** (XSLT) : dépôt `workflow`
-2. **Reconnaissance automatique** avec LatinCy, sorties HTML et CSV : dépôt `latincy`
+1. **Ajout d'un identifiant à chaque mot du XML** (XSLT) : dépôt `workflow`
+2. **Reconnaissance automatique** avec LatinCy, qui lit les mots directement dans le XML (sans passer par un fichier texte brut) ; sorties CSV (une ligne par mot où une entité est reconnue) et HTML (lecture et vérification) : dépôt `latincy`
 3. **Phase manuelle** : enrichissement du XML avec les catégories d'entités nommées, puis report des modifications dans le CSV : dépôt `DATA`
 4. **Exploitation statistique** en R, analyse de réseaux et modélisation des co-occurrences : dépôt `distant-reading`
 
@@ -40,9 +40,10 @@ Les quatre dépôts sont à cloner côte à côte dans un même dossier, pour qu
 DATA/
   xml/
     original/      textes tels que téléchargés
-    avec_id/       textes avec xml:id sur chaque mot (ne plus modifier)
+    xml_pos_corr/  textes avec xml:id sur chaque mot (point de départ de LatinCy ; ne plus modifier les mots)
     annote/        textes annotés (balises d'entités)
   csv/             tableaux LatinCy et versions corrigées
+  metadonnees.csv  informations sur chaque œuvre (voir plus bas)
   docs/            documents complémentaires
 ```
 
@@ -122,24 +123,39 @@ L'attribut `ref` (XML) et la colonne **Référent** (CSV) désignent la divinit�
 - **Caelus et Terra** : annotés `DEITY` (`theonym`) seulement quand le texte les traite comme des dieux (généalogie, culte). Au sens physique (« sub caelo », « in terra »), `O`. Lemme du dieu avec majuscule (`Coelus`, `Terra`), du nom commun avec minuscule (`caelum`, `terra`). Même règle pour Sol, Luna, Oceanus, Mars.
 - **Temples et sanctuaires** (Serapeum, Capitolium) : `B-LOC`. La colonne Référent est remplie seulement quand le texte parle du temple et du culte de la divinité (Serapeum : `Serapis`). Pour la colline du Capitole sans lien avec le culte : Référent vide.
 - **Onocoetes** : [à trancher après vérification du passage. S'il désigne le Dieu des chrétiens, ne pas le placer sous `type="deity"` avec un référent païen ; utiliser une valeur distincte, par exemple `type="deity_christian"`.]
-- **Faux positifs de LatinCy** : étiquette corrigée en `O` dans `Entity corr`.
-- **Entités manquées par LatinCy** : `Entity LatinCy` vaut `O`, `Entity corr` est remplie.
+- **Faux positifs de LatinCy** (mot présent dans le CSV, mais qui n'est pas une entité) : `Entity corr` vaut `O`.
+- **Entités manquées par LatinCy** : le CSV ne contient que les mots où LatinCy a reconnu une entité, donc ces mots n'y figurent pas. Ils sont ajoutés à la main, soit comme nouvelles lignes du CSV (colonne `Entity LatinCy` laissée vide, `ID_XML` copié depuis le XML), soit directement par balisage dans le XML. Le XML reste la source de référence.
 
 ## Colonnes du CSV
 
 | Colonne | Contenu |
 |---|---|
-| `ID` | numéro du mot dans le CSV (ordre du texte) |
+| `ID` | position du mot dans l'ensemble du texte (pas le numéro de ligne du CSV : les mots sans entité n'apparaissent pas) |
 | `ID_XML` | `xml:id` du `<cc:w>` correspondant (ne jamais modifier à la main) |
 | `Token` | forme du mot dans le texte |
 | `Lemma` | lemme |
-| `Entity LatinCy` | étiquette proposée par LatinCy, `O` si aucune |
+| `Entity LatinCy` | étiquette proposée par LatinCy (`B-` ou `I-` suivi de la catégorie) ; vide pour une entité ajoutée à la main |
 | `Entity corr` | étiquette après relecture manuelle (vide = non relu) |
 | `Désignation` | nom, épithète ou périphrase |
 | `Référent` | divinité visée |
 | `Category` | précision libre (déesse égyptienne, temple, apôtre…) |
 
 Le statut de chaque ligne (non relu, confirmé, corrigé, ajouté, faux positif) est calculé dans R, il n'est pas saisi dans le fichier.
+
+## Métadonnées des œuvres (`metadonnees.csv`)
+
+Un fichier à part décrit chaque œuvre, une ligne par texte. Séparateur : virgule.
+
+| Colonne | Contenu |
+|---|---|
+| `texte` | nom du fichier XML sans l'extension (relie le tableau au XML) |
+| `oeuvre` | titre complet (Ad nationes, Apologeticum) |
+| `auteur` | auteur |
+| `region` | région de production |
+| `date_debut`, `date_fin` | fourchette de datation, en années (nombres seulement) |
+| `genre` | genre textuel |
+
+Les périodes (IIe, IIIe, IVe siècle) ne sont pas saisies : elles sont calculées dans R à partir des dates.
 
 ## Versions
 
